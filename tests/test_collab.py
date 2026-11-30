@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Collaboration directory sync: client, sync, matching, integration points.
 
 All HTTP is mocked by patching urllib.request.urlopen inside app.collab; no

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """
 Builds calendar view payloads (month / week / today) from shift rows and
 assignments, expanding multi-day shift blocks onto every covered day and

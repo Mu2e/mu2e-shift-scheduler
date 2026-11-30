@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """
 Shift self-signup: shifters claim open shifts (or whole blocks) and release
 shifts they hold, from the calendar context menu or the /signup page.

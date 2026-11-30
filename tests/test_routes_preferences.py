@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Tests for the admin-selected preference-collection schedule."""
 from pathlib import Path
 

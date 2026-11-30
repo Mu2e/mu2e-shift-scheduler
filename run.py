@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Convenience entry point: python run.py [--host HOST] [--port PORT] [--debug]"""
 import argparse
 from app import create_app

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Tests for user contact info: profile page, admin editing, popover fallback."""
 import sqlite3
 

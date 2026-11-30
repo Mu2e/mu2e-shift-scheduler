@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """
 Loads shifts and people from CSV files, and builds per-person scheduling constraints
 from a YAML config file combined with CLI overrides.

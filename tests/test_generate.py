@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Tests for scheduler.blocks.generate_schedule_rows and CSV serialization."""
 import csv
 import io
