@@ -421,4 +421,14 @@ mu2e-shift-scheduler/
 
 ## License
 
-For internal Mu2e / Fermilab use.
+Copyright 2026 FermiForward Discovery Group, LLC (Fermi National
+Accelerator Laboratory).
+
+Licensed under the [Apache License, Version 2.0](LICENSE). See
+[NOTICE](NOTICE) for attribution. Source files carry
+[SPDX](https://spdx.dev/) headers:
+
+```
+SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+SPDX-License-Identifier: Apache-2.0
+```

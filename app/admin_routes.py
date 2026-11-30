@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """
 Admin blueprint: shift-schedule setup (generator), classification taxonomy,
 and calendar settings. All routes require an administrator.

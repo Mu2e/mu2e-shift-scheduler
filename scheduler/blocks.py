@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """
 Pure date / shift-block logic shared by the web Shift Setup page, the calendar
 views, and the interactive scripts/create_shift_blocks.py generator.

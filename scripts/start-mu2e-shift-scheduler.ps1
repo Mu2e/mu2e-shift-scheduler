@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 # start-mu2e-shift-scheduler.ps1 -- install/update dependencies and start the server (Windows)
 #
 # Usage:

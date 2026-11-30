@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
 /*
  * Shared client-side helpers for the Mu2e Shift Scheduler.
  * Vanilla JS + Bootstrap 5 (loaded before this file). Every feature here is a

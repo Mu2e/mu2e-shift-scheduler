@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 # stop-mu2e-shift-scheduler — gracefully stop the running Mu2e Shift Scheduler server
 #
 # Usage:

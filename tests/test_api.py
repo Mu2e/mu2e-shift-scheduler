@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Token-authenticated /api/v1: auth gate, token lifecycle, and on-duty logic."""
 import io
 

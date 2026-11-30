@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 # Build, push, and deploy the Mu2e Shift Scheduler Docker image to OKD.
 #
 # Usage:

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Tests for named-schedule routes, shift setup generation, and solve sources."""
 import io
 from pathlib import Path

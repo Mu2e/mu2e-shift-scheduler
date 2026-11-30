@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Probe the Mu2e Shift Scheduler token API from the command line.
 
 Checks /api/v1/health, then calls /api/v1/on-duty with a bearer token and

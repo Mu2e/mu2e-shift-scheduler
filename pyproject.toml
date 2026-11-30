@@ -8,6 +8,9 @@ version = "1.1.0"
 description = "ILP-based operations shift scheduler and calendar for the Mu2e experiment"
 readme = "README.md"
 license = { text = "Apache-2.0" }
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+]
 authors = [{ name = "Mu2e Collaboration" }]
 requires-python = ">=3.10"
 dependencies = [

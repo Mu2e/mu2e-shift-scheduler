@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Shift self-signup: claim / block claim / release, guards, identity, UI."""
 import sqlite3
 from datetime import date, datetime, timedelta, timezone

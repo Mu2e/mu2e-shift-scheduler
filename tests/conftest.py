@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
+# SPDX-License-Identifier: Apache-2.0
 """Shared pytest fixtures: an isolated app instance plus login helpers."""
 import sqlite3
 import sys
