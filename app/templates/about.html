@@ -107,6 +107,7 @@
               <tr><td><code>GET|POST /admin/shift-setup</code></td><td>Admin: construct and generate a shift schedule.</td></tr>
               <tr><td><code>POST /admin/taxonomy/*</code>, <code>POST /admin/settings</code></td><td>Admin: classification taxonomy and calendar defaults.</td></tr>
               <tr><td><code>GET|POST /configuration</code>, <code>GET /admin/users</code></td><td>Admin: file manager / taxonomy / defaults, and user roles.</td></tr>
+              <tr><td><code>GET|POST /admin/users/&lt;id&gt;/edit</code></td><td>Admin: edit any account's display name (full first + last name; renames assignments and preferences), contact/profile fields and role.</td></tr>
               <tr><td><code>GET /preferences/*</code></td><td>Shift preference submission and review.</td></tr>
               <tr><td><code>GET /signup</code></td><td>Shift sign-up page: open shifts grouped by block for a stored schedule. Params: <code>schedule</code> (name), <code>tab</code>, <code>show</code> = <code>open|mine|all</code>, <code>past=1</code>. Lists the user's upcoming shifts; admins also see the self-signup activity log.</td></tr>
               <tr><td><code>POST /signup/claim</code></td><td>Sign the logged-in user up. Form: <code>schedule_id</code>, <code>shift_id</code>, <code>scope</code> = <code>shift|block</code> (block = every shift of that Shift Setup block, all or nothing), <code>next</code> (local return path). Refused if any shift is assigned, started / inside the cutoff, or overlaps a shift the user holds.</td></tr>

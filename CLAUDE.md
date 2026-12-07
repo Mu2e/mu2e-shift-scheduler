@@ -111,6 +111,17 @@ covered; page-render smoke tests catch template `url_for` breakage.
   (`store.rename_person`, `preferences.rename_submissions`); `email_log` and saved
   result JSONs are left as historical records. `users.name_custom=1` stops SSO
   logins overwriting the chosen name; `users.sso_name` holds the provider name.
+- Display names must be full names (first + last, `auth.is_full_name`) for SSO
+  accounts; local accounts (seeded admin) are exempt. SSO logins derive the name
+  via `auth.sso_display_name`: `name` claim > `given_name`+`family_name` >
+  collaboration directory (email / FNAL username); a non-custom name that changes
+  on login cascades through `store.rename_person`/`preferences.rename_submissions`
+  unless it collides with another account or a foreign contact. Incomplete names
+  get a banner and a "needs full name" badge on `/admin/users`.
+- Admin user editor: `GET|POST /admin/users/<id>/edit` (`auth_routes.edit_user`)
+  reuses `profile.html` with `subject`/`admin_edit`; name, profile fields and role
+  go through the same `_save_profile`/`_rename_user` path as `/profile`. An
+  admin-set name is `name_custom=1`, so SSO logins keep it.
 - Role preview: admins `POST /admin/preview role=<role>` to act as a lower role
   for the session (`session["preview_role"]`). `auth.load_user` applies it via
   `User.apply_preview`, so `role`/`is_admin`/`admin_required` all see the

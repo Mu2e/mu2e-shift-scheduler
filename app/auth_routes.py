@@ -17,6 +17,7 @@ from .auth import (
     admin_required,
     find_user_by_name,
     get_user,
+    is_full_name,
     list_users,
     oidc_authorize_callback,
     oidc_authorize_redirect,
@@ -77,12 +78,16 @@ def _collab_member_for(user):
     )
 
 
-def _rename_self(user, new_name: str) -> str | None:
-    """Change the user's display name and rename their stored records.
+FULL_NAME_ERROR = "Display name must include both a first and a last name (for example 'Jane Doe')."
 
-    Returns an error message, or None on success. Blank reverts to the SSO
-    name. Refuses names held by another account, or by a contact whose email
-    is not one of this user's addresses.
+
+def _rename_user(user, new_name: str, acting_user_id: str | None = None) -> str | None:
+    """Change *user*'s display name and rename their stored records.
+
+    Used by /profile (the user themself) and the admin user editor. Returns an
+    error message, or None on success. Blank reverts to the SSO name. SSO
+    accounts must end up with a first and last name. Refuses names held by
+    another account, or by a contact whose email is not one of the user's.
     """
     from app import preferences, store
 
@@ -93,6 +98,8 @@ def _rename_self(user, new_name: str) -> str | None:
         new_name, custom = user.sso_name, False
     elif user.sso_name and new_name == user.sso_name:
         custom = False
+    if user.auth_provider != "local" and not is_full_name(new_name):
+        return FULL_NAME_ERROR
     if new_name == user.name:
         if custom != user.name_custom:
             set_display_name(user.get_id(), new_name, custom)
@@ -111,10 +118,35 @@ def _rename_self(user, new_name: str) -> str | None:
     prefs = preferences.rename_submissions(user.name, new_name)
     set_display_name(user.get_id(), new_name, custom)
     current_app.logger.info(
-        "user %s renamed %r -> %r (assignments=%d contacts=%d preferences=%d)",
-        user.get_id(), user.name, new_name, counts["assignments"], counts["contacts"], prefs,
+        "user %s renamed %r -> %r by %s (assignments=%d contacts=%d preferences=%d)",
+        user.get_id(), user.name, new_name, acting_user_id or user.get_id(),
+        counts["assignments"], counts["contacts"], prefs,
     )
     return None
+
+
+def _save_profile(user_id: str, form: dict, acting_user_id: str) -> list[str]:
+    """Validate and store profile *form* (display name + contact fields) for
+    *user_id*; mirrors the result into contacts. Returns error messages."""
+    errors = _validate_profile(form)
+    user = get_user(user_id)
+    if user is None:
+        return ["User not found."]
+    if not errors and "display_name" in form:
+        error = _rename_user(user, form["display_name"], acting_user_id)
+        if error:
+            errors.append(error)
+    if errors:
+        return errors
+    fields = {k: v for k, v in form.items() if k != "display_name"}
+    updated = update_user_profile(user_id, fields)
+    if not updated:
+        return ["Could not update the profile."]
+    _sync_contact(updated)
+    return []
+
+
+_PROFILE_FORM_FIELDS = ("display_name", "phone", "institution") + PROFILE_FIELDS
 
 
 def _sync_contact(user) -> None:
@@ -188,29 +220,18 @@ def profile():
     if not current_user.is_authenticated:
         return redirect(url_for("auth.login", next="/profile"))
     if request.method == "POST":
-        fields = ("display_name", "phone", "institution") + PROFILE_FIELDS
-        form = {k: request.form.get(k, "").strip() for k in fields if k in request.form}
-        errors = _validate_profile(form)
-        user = get_user(current_user.get_id())
-        if not errors and "display_name" in form:
-            error = _rename_self(user, form["display_name"])
-            if error:
-                errors.append(error)
+        form = {k: request.form.get(k, "").strip() for k in _PROFILE_FORM_FIELDS if k in request.form}
+        errors = _save_profile(current_user.get_id(), form, current_user.get_id())
         if errors:
             for message in errors:
                 flash(message, "danger")
             return render_template("profile.html", nav_active="profile", form=form,
+                                   subject=get_user(current_user.get_id()),
                                    timezones=timezone_names(),
                                    collab_member=_collab_member_for(current_user)), 400
-        form.pop("display_name", None)
-        updated = update_user_profile(current_user.get_id(), form)
-        if updated:
-            _sync_contact(updated)
-            flash("Profile updated.", "success")
-        else:
-            flash("Could not update your profile.", "danger")
+        flash("Profile updated.", "success")
         return redirect(url_for("auth.profile"))
-    return render_template("profile.html", nav_active="profile", form=None,
+    return render_template("profile.html", nav_active="profile", form=None, subject=current_user,
                            timezones=timezone_names(), collab_member=_collab_member_for(current_user))
 
 
@@ -248,6 +269,41 @@ def exit_preview():
 @admin_required
 def users():
     return render_template("admin_users.html", users=list_users())
+
+
+@bp.route("/admin/users/<int:user_id>/edit", methods=["GET", "POST"])
+@admin_required
+def edit_user(user_id: int):
+    """Admin editor for any account: display name, contact/profile fields, role."""
+    subject = get_user(str(user_id))
+    if subject is None:
+        flash("User not found.", "danger")
+        return redirect(url_for("auth.users"))
+    if request.method == "POST":
+        form = {k: request.form.get(k, "").strip() for k in _PROFILE_FORM_FIELDS if k in request.form}
+        role = request.form.get("role", "")
+        errors = _save_profile(str(user_id), form, current_user.get_id())
+        role_message = ""
+        if not errors and role and role != subject.role:
+            ok, role_message = update_user_role(str(user_id), role, current_user.get_id())
+            if not ok:
+                errors.append(role_message)
+        if errors:
+            for message in errors:
+                flash(message, "danger")
+            return render_template("profile.html", nav_active="users", form=form,
+                                   subject=get_user(str(user_id)), admin_edit=True, roles=ROLES,
+                                   role_labels=ROLE_LABELS, timezones=timezone_names(),
+                                   collab_member=_collab_member_for(subject)), 400
+        current_app.logger.info("admin %s edited user %s", current_user.get_id(), user_id)
+        flash(f"Updated {subject.email}." + (f" {role_message}" if role_message else ""), "success")
+        if str(user_id) == current_user.get_id() and role and role != "admin":
+            logout_user()
+            return redirect(url_for("auth.login"))
+        return redirect(url_for("auth.users"))
+    return render_template("profile.html", nav_active="users", form=None, subject=subject,
+                           admin_edit=True, roles=ROLES, role_labels=ROLE_LABELS,
+                           timezones=timezone_names(), collab_member=_collab_member_for(subject))
 
 
 @bp.route("/admin/users/<int:user_id>/contact", methods=["POST"])
