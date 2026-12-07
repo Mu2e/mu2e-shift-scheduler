@@ -7,7 +7,8 @@
 <div class="d-flex align-items-center mb-4">
   <div>
     <h2 class="mb-1">Users</h2>
-    <p class="text-muted mb-0">Manage account roles for Mu2e Shift Scheduler.</p>
+    <p class="text-muted mb-0">Manage accounts for Mu2e Shift Scheduler. Use <strong>Edit</strong> to change a
+      user's name, contact details, profile and role.</p>
   </div>
 </div>
 
@@ -25,6 +26,7 @@
             <th style="min-width: 280px;">Contact</th>
             <th>Last Login</th>
             <th style="width: 220px;">Role</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -36,7 +38,13 @@
               <span class="badge bg-info text-dark ms-1">You</span>
               {% endif %}
             </td>
-            <td>{{ user.name or "—" }}</td>
+            <td>
+              {{ user.name or "—" }}
+              {% if user.auth_provider != "local" and not is_full_name(user.name) %}
+              <span class="badge bg-warning text-dark ms-1 name-incomplete"
+                    title="Display name needs both a first and a last name">needs full name</span>
+              {% endif %}
+            </td>
             <td>
               {% if user.auth_provider == "local" %}
               <span class="badge bg-secondary">Password</span>
@@ -68,6 +76,10 @@
                 </select>
                 <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
               </form>
+            </td>
+            <td>
+              <a href="{{ url_for('auth.edit_user', user_id=user.id) }}"
+                 class="btn btn-sm btn-primary">Edit</a>
             </td>
           </tr>
           {% endfor %}

@@ -1,34 +1,53 @@
 {# SPDX-FileCopyrightText: 2026 FermiForward Discovery Group, LLC
    SPDX-License-Identifier: Apache-2.0 -#}
 {% extends "base.html" %}
-{% block title %}My Profile — Mu2e Shift Scheduler{% endblock %}
+{% block title %}{% if admin_edit %}Edit User{% else %}My Profile{% endif %} — Mu2e Shift Scheduler{% endblock %}
 
 {% macro val(field) -%}
-{{ form[field] if form and field in form else current_user[field] }}
+{{ form[field] if form and field in form else subject[field] }}
 {%- endmacro %}
 
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-8">
+    {% if admin_edit %}
+    <nav aria-label="breadcrumb"><ol class="breadcrumb mb-2">
+      <li class="breadcrumb-item"><a href="{{ url_for('auth.users') }}">Users</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ subject.name }}</li>
+    </ol></nav>
+    <h2 class="mb-1">Edit User</h2>
+    <p class="text-muted mb-4">
+      Changes apply to this account's calendar contact details. A display-name
+      change renames the person's assignments and preference submissions and is
+      kept across their SSO logins.
+    </p>
+    {% else %}
     <h2 class="mb-1">My Profile</h2>
     <p class="text-muted mb-4">
       Your contact information is shown when your name appears on a shift
       calendar, so other shifters and run coordinators can reach you.
     </p>
+    {% endif %}
+    {% if subject.name_incomplete %}
+    <div class="alert alert-warning" id="name-incomplete">
+      The display name <strong>{{ subject.name }}</strong> does not include both a first and a last
+      name. Enter the full name below.
+    </div>
+    {% endif %}
 
     <div class="card mb-3">
       <div class="card-body">
         <dl class="row mb-0">
           <dt class="col-sm-3">Login email</dt>
-          <dd class="col-sm-9"><code>{{ current_user.email }}</code></dd>
+          <dd class="col-sm-9"><code>{{ subject.email }}</code></dd>
           <dt class="col-sm-3">Account</dt>
           <dd class="col-sm-9">
-            {% if current_user.auth_provider == "local" %}
+            {% if subject.auth_provider == "local" %}
             <span class="badge bg-secondary">Password</span>
             {% else %}
             <span class="badge bg-primary">Fermilab SSO</span>
             {% endif %}
-            {% if current_user.is_admin %}<span class="badge bg-warning text-dark ms-1">admin</span>{% endif %}
+            {% if subject.real_role == "admin" %}<span class="badge bg-warning text-dark ms-1">admin</span>{% endif %}
           </dd>
         </dl>
       </div>
@@ -53,20 +72,21 @@
     </div>
     {% endif %}
 
-    <form method="post" action="{{ url_for('auth.profile') }}">
+    <form method="post" action="{{ url_for('auth.edit_user', user_id=subject.id) if admin_edit else url_for('auth.profile') }}">
       <div class="card mb-3">
         <div class="card-header">Name</div>
         <div class="card-body row g-3">
           <div class="col-12">
             <label class="form-label" for="display_name">Display name</label>
             <input class="form-control" type="text" id="display_name" name="display_name"
-                   maxlength="120" value="{{ form.display_name if form and 'display_name' in form else current_user.name }}"
-                   {% if not current_user.sso_name %}required{% endif %}>
+                   maxlength="120" value="{{ form.display_name if form and 'display_name' in form else subject.name }}"
+                   {% if not subject.sso_name %}required{% endif %}>
             <div class="form-text">
-              Shown on calendars and used to match your shift assignments and preferences.
-              Changing it renames your existing assignments and preference submissions.
-              {% if current_user.sso_name %}
-              Leave blank to use your Fermilab SSO name (<strong>{{ current_user.sso_name }}</strong>).
+              First and last name, e.g. <em>Jane Doe</em>. Shown on calendars and used to match
+              shift assignments and preferences; changing it renames existing assignments and
+              preference submissions.
+              {% if subject.sso_name %}
+              Leave blank to use the Fermilab SSO name (<strong>{{ subject.sso_name }}</strong>).
               {% endif %}
             </div>
           </div>
@@ -79,7 +99,7 @@
           <div class="col-md-6">
             <label class="form-label" for="contact_email">Contact email</label>
             <input class="form-control" type="email" id="contact_email" name="contact_email"
-                   maxlength="254" value="{{ val('contact_email') }}" placeholder="{{ current_user.email }}">
+                   maxlength="254" value="{{ val('contact_email') }}" placeholder="{{ subject.email }}">
             <div class="form-text">Used for calendar contact links and reminder emails. Blank uses your login email.</div>
           </div>
           <div class="col-md-6">
@@ -133,13 +153,31 @@
         </div>
       </div>
 
+      {% if admin_edit %}
+      <div class="card mb-3">
+        <div class="card-header">Role</div>
+        <div class="card-body">
+          <label class="form-label" for="role">Account role</label>
+          <select class="form-select" id="role" name="role" style="max-width: 280px;">
+            {% for r in roles %}
+            <option value="{{ r }}" {% if subject.real_role == r %}selected{% endif %}>{{ role_labels[r] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Save user</button>
+      <a href="{{ url_for('auth.users') }}" class="btn btn-outline-secondary ms-2">Cancel</a>
+      {% else %}
       <button type="submit" class="btn btn-primary">Save profile</button>
+      {% endif %}
     </form>
 
+    {% if not admin_edit %}
     <p class="text-muted small mt-3">
       Your login email comes from your login provider and cannot be edited here.
-      Administrators can also update phone and institution on the Users page.
+      Administrators can also edit your profile from the Users page.
     </p>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

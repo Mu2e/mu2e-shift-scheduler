@@ -130,7 +130,12 @@
     {% endif %}
   {% endwith %}
 
-  {% if current_user.is_authenticated and nav_active != 'profile'
+  {% if current_user.is_authenticated and nav_active != 'profile' and current_user.name_incomplete %}
+  <div class="alert alert-warning d-flex justify-content-between align-items-center" role="alert" id="name-incomplete-banner">
+    <span>Your display name <strong>{{ current_user.name }}</strong> needs both a first and a last name.</span>
+    <a href="{{ url_for('auth.profile') }}" class="btn btn-sm btn-primary">Fix my name</a>
+  </div>
+  {% elif current_user.is_authenticated and nav_active != 'profile'
         and not (current_user.phone and current_user.institution) %}
   <div class="alert alert-info d-flex justify-content-between align-items-center" role="alert" id="profile-incomplete">
     <span>Your contact information is incomplete. Shifters see it when your name is on a calendar.</span>

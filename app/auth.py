@@ -51,6 +51,12 @@ class User(UserMixin):
         self.name_custom = bool(row["name_custom"]) if "name_custom" in keys else False
 
     @property
+    def name_incomplete(self) -> bool:
+        """SSO accounts must carry a first and last name; local service
+        accounts (the seeded admin) are exempt."""
+        return self.auth_provider != "local" and not is_full_name(self.name)
+
+    @property
     def contact_address(self) -> str:
         """Email shown to other shifters and used for reminders."""
         return self.contact_email or self.email
@@ -68,6 +74,54 @@ class User(UserMixin):
         if self.real_role == "admin" and role in ROLES and role != "admin":
             self.role = role
             self.previewing = True
+
+
+def name_parts(name: str) -> list:
+    """Alphanumeric words of a name ('Last, First' and punctuation tolerated)."""
+    words = (name or "").replace(",", " ").split()
+    return [w for w in ("".join(ch for ch in w if ch.isalnum()) for w in words) if w]
+
+
+def is_full_name(name: str) -> bool:
+    """True when *name* has at least a first and a last name."""
+    return len(name_parts(name)) >= 2
+
+
+def sso_display_name(claims: dict) -> str:
+    """Best full name for an SSO login.
+
+    Order: the ``name`` claim ('Last, First' normalized), then
+    ``given_name`` + ``family_name``, then the collaboration directory record
+    matched by email / FNAL username. When none is a full name, the most
+    informative partial value is returned (the user is then asked to fix it).
+    """
+    from app.store import collab_display_to_name
+
+    email = str(claims.get("email", "")).strip().lower()
+    username = str(claims.get("preferred_username") or "").strip()
+    name = collab_display_to_name(str(claims.get("name") or "").strip())
+    given_family = " ".join(
+        p for p in (str(claims.get(k) or "").strip() for k in ("given_name", "family_name")) if p
+    )
+    for candidate in (name, given_family):
+        if is_full_name(candidate):
+            return candidate
+    directory = _collab_full_name(email, "" if "@" in username else username)
+    if directory:
+        return directory
+    return name or given_family or username or email
+
+
+def _collab_full_name(email: str, fnal_username: str) -> str:
+    """Full name from the collaboration directory, or '' (never raises)."""
+    try:
+        from app import store
+
+        member = store.find_collab_member(emails=[email], fnal_username=fnal_username)
+    except Exception:  # directory table missing / not synced: not fatal for login
+        return ""
+    name = (member or {}).get("name", "")
+    return name if is_full_name(name) else ""
 
 
 def _utcnow() -> str:
@@ -185,7 +239,7 @@ def list_users() -> list[sqlite3.Row]:
         return conn.execute(
             """
             SELECT id, email, name, role, auth_provider, phone, institution,
-                   created_at, updated_at, last_login_at
+                   created_at, updated_at, last_login_at, name_custom, sso_name
               FROM users
              ORDER BY role = 'admin' DESC, email COLLATE NOCASE
             """
@@ -305,13 +359,9 @@ def upsert_oidc_user(claims: dict) -> User:
     if not sub or not email:
         raise ValueError("OIDC response did not include both sub and email claims.")
 
-    name = (
-        claims.get("name")
-        or " ".join(p for p in [claims.get("given_name", ""), claims.get("family_name", "")] if p).strip()
-        or claims.get("preferred_username")
-        or email
-    )
+    name = sso_display_name(claims)
     now = _utcnow()
+    rename_from = ""
 
     with connect() as conn:
         row = conn.execute(
@@ -322,6 +372,13 @@ def upsert_oidc_user(claims: dict) -> User:
             # A user-chosen display name survives SSO logins; sso_name always
             # tracks the provider so the user can revert to it.
             keep_custom = "name_custom" in row.keys() and row["name_custom"]
+            old_name = row["name"] or ""
+            new_name = old_name if keep_custom else name
+            if old_name and new_name != old_name and not _sso_rename_allowed(
+                    row["id"], new_name, {email, row["contact_email"] if "contact_email" in row.keys() else ""}):
+                new_name = old_name
+            if old_name and new_name != old_name:
+                rename_from = old_name
             conn.execute(
                 """
                 UPDATE users
@@ -329,7 +386,7 @@ def upsert_oidc_user(claims: dict) -> User:
                        oidc_sub = ?, updated_at = ?, last_login_at = ?
                  WHERE id = ?
                 """,
-                (email, row["name"] if keep_custom else name, name, sub, now, now, row["id"]),
+                (email, new_name, name, sub, now, now, row["id"]),
             )
             user_id = row["id"]
         else:
@@ -344,7 +401,38 @@ def upsert_oidc_user(claims: dict) -> User:
             user_id = cur.lastrowid
         conn.commit()
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    if rename_from:
+        _cascade_rename(rename_from, row["name"])
     return User(row)
+
+
+def _sso_rename_allowed(user_id, new_name: str, own_emails: set) -> bool:
+    """An SSO-driven name change must not collide with another account, or
+    with a contact that belongs to someone else (different email)."""
+    if find_user_by_name(new_name, exclude_id=str(user_id)):
+        return False
+    try:
+        from app import store
+
+        return not store.contact_name_conflict(new_name, {e for e in own_emails if e})
+    except Exception:
+        return True
+
+
+def _cascade_rename(old: str, new: str) -> None:
+    """Rename a person's assignments, contacts row and preference submissions
+    after their account name changed. Never fails a login."""
+    try:
+        from app import preferences, store
+
+        counts = store.rename_person(old, new)
+        prefs = preferences.rename_submissions(old, new)
+        current_app.logger.info(
+            "renamed %r -> %r (assignments=%d contacts=%d preferences=%d)",
+            old, new, counts["assignments"], counts["contacts"], prefs,
+        )
+    except Exception:
+        current_app.logger.exception("cascade rename %r -> %r failed", old, new)
 
 
 def init_login(app) -> None:
@@ -352,6 +440,7 @@ def init_login(app) -> None:
 
     login_manager.init_app(app)
     configure_oauth(app)
+    app.jinja_env.globals["is_full_name"] = is_full_name
     app.jinja_env.globals["preview_roles"] = [
         (role, ROLE_LABELS[role]) for role in ROLES if role != "admin"
     ]

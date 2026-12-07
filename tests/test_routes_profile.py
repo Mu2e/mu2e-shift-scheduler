@@ -189,7 +189,9 @@ def test_rename_updates_assignments_contacts_and_preferences(user_client, app):
 
 def test_rename_refused_when_name_taken_by_another_account(user_client, app):
     sid = _seed_schedule_with(app, "Regular Shifter")
-    response = user_client.post("/profile", data={"display_name": "MU2E-ADMIN"})
+    with sqlite3.connect(app.config["AUTH_DB_PATH"]) as conn:
+        conn.execute("UPDATE users SET name = 'Taken Name' WHERE email = ?", (ADMIN_EMAIL,))
+    response = user_client.post("/profile", data={"display_name": "TAKEN NAME"})
     assert response.status_code == 400
     assert "already used by another account" in response.get_data(as_text=True)
     assert _user_row(app, "shifter@example.gov")["name"] == "Regular Shifter"
@@ -223,10 +225,10 @@ def test_custom_name_survives_sso_login_and_blank_reverts(user_client, app):
     with app.app_context():
         auth.upsert_oidc_user(claims)  # records sso_name
     sid = _seed_schedule_with(app, "Regular Shifter")
-    user_client.post("/profile", data={"display_name": "Reggie"})
+    user_client.post("/profile", data={"display_name": "Reggie Shifter"})
     with app.app_context():
         user = auth.upsert_oidc_user(claims)  # next SSO login
-        assert user.name == "Reggie" and user.sso_name == "Regular Shifter"
+        assert user.name == "Reggie Shifter" and user.sso_name == "Regular Shifter"
 
     user_client.post("/profile", data={"display_name": ""})  # revert to SSO name
     row = _user_row(app, "shifter@example.gov")
